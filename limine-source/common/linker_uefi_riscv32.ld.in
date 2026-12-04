@@ -1,0 +1,2 @@
+#define LINKER_RISCV32
+#include "linker_uefi_riscv64.ld.in"

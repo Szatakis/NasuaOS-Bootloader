@@ -1,0 +1,71 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+source_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$source_dir"
+tmp_dir="$(mktemp -d)"
+trap 'rm -rf "$tmp_dir"' EXIT
+
+find_llvm_tool() {
+    local tool="$1"
+    local candidate
+    if command -v "llvm-$tool" >/dev/null 2>&1; then
+        command -v "llvm-$tool"
+        return
+    fi
+    for candidate in /usr/bin/llvm-"$tool"-*; do
+        if [[ -x "$candidate" ]]; then
+            printf '%s\n' "$candidate"
+            return
+        fi
+    done
+    return 1
+}
+
+./bootstrap
+python3 - <<'PY'
+import re
+from pathlib import Path
+
+source = Path("common/protos/limine.c").read_text()
+spinup_mapping = "map_page(pagemap, spinup_page, spinup_page"
+memmap_freeze = "struct memmap_entry *mmap = get_memmap(&mmap_entries)"
+if (
+    source.count(spinup_mapping) != 1
+    or source.index(spinup_mapping) > source.index(memmap_freeze)
+):
+    raise SystemExit("AArch32 spinup page must be mapped before the final memory map")
+
+vmm = Path("common/mm/vmm.c").read_text()
+required_descriptors = (
+    r"#define\s+PT_FLAG_SECTION\s+\(\(uint32_t\)1\s*<<\s*1\)",
+    r"#define\s+PT_FLAG_SMALL_XN\s+\(\(uint32_t\)1\s*<<\s*0\)",
+    r"#define\s+PT_IS_SECTION\(x\)\s+\(\(\(x\)\s*&\s*3\)\s*==\s*2\)",
+    r"#define\s+PT_IS_LARGE\(x\)\s+PT_IS_SECTION\(x\)",
+)
+if any(re.search(descriptor, vmm) is None for descriptor in required_descriptors):
+    raise SystemExit("ARMv7 section/small-page descriptors have invalid type or XN bits")
+PY
+./configure \
+    --enable-uefi-arm \
+    --enable-uefi-riscv32 \
+    --enable-uefi-cd \
+    CC=clang \
+    LD_FOR_TARGET=ld.lld \
+    OBJCOPY_FOR_TARGET="$(find_llvm_tool objcopy)" \
+    OBJDUMP_FOR_TARGET="$(find_llvm_tool objdump)" \
+    READELF_FOR_TARGET="$(find_llvm_tool readelf)"
+make -j"$(nproc)" limine-uefi-arm limine-uefi-riscv32
+make -j"$(nproc)" limine-uefi-cd
+
+arm_info="$(file bin/BOOTARM.EFI)"
+riscv32_info="$(file bin/BOOTRISCV32.EFI)"
+printf '%s\n' "$arm_info" | grep -Eq 'PE32 executable.*ARM'
+printf '%s\n' "$riscv32_info" | grep -Eq 'PE32 executable.*RISC-V 32-bit'
+mcopy -i bin/limine-uefi-cd.bin ::/EFI/BOOT/BOOTARM.EFI "$tmp_dir/BOOTARM.EFI"
+mcopy -i bin/limine-uefi-cd.bin ::/EFI/BOOT/BOOTRISCV32.EFI "$tmp_dir/BOOTRISCV32.EFI"
+cmp bin/BOOTARM.EFI "$tmp_dir/BOOTARM.EFI"
+cmp bin/BOOTRISCV32.EFI "$tmp_dir/BOOTRISCV32.EFI"
+printf '%s\n' "$arm_info"
+printf '%s\n' "$riscv32_info"
+printf 'Both 32-bit EFI loaders are present in bin/limine-uefi-cd.bin\n'

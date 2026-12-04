@@ -1,0 +1,10 @@
+.syntax unified
+.arm
+.section .text
+
+.global efi_main
+.extern uefi_entry
+efi_main:
+        mov     fp, #0
+        mov     lr, #0
+        b       uefi_entry

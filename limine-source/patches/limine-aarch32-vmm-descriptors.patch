@@ -1,0 +1,63 @@
+--- a/common/mm/vmm.c
++++ b/common/mm/vmm.c
+@@ -207,9 +207,9 @@
+ #elif defined(__arm__)
+ 
+ #define PT_FLAG_VALID       ((uint32_t)1 << 0)
+-#define PT_FLAG_TABLE       ((uint32_t)1 << 1)
+ #define PT_FLAG_SECTION     ((uint32_t)1 << 1)
+ #define PT_FLAG_XN          ((uint32_t)1 << 4)
++#define PT_FLAG_SMALL_XN    ((uint32_t)1 << 0)
+ #define PT_FLAG_SECTION_AP  ((uint32_t)1 << 10)
+ #define PT_FLAG_SECTION_TEX ((uint32_t)1 << 12)
+ #define PT_FLAG_SECTION_SH  ((uint32_t)1 << 16)
+@@ -219,9 +219,10 @@
+ #define PT_FLAG_SMALL_PAGE  ((uint32_t)1 << 1)
+ #define PT_PADDR_MASK       ((uint32_t)0xfffff000)
+ 
+-#define PT_TABLE_FLAGS      ((uint32_t)1)
++#define PT_TABLE_FLAGS      PT_FLAG_VALID
+ #define PT_IS_TABLE(x)      (((x) & 3) == 1)
+-#define PT_IS_LARGE(x)      (((x) & 3) == 3)
++#define PT_IS_SECTION(x)    (((x) & 3) == 2)
++#define PT_IS_LARGE(x)      PT_IS_SECTION(x)
+ #define PT_TO_VMM_FLAGS(x)  (((x) & PT_FLAG_XN) ? VMM_FLAG_NOEXEC : 0)
+ #define pte_new(addr, flags) ((pt_entry_t)((uint32_t)(uintptr_t)(addr) | (uint32_t)(flags)))
+ #define pte_addr(pte)        ((uint32_t)(pte) & PT_PADDR_MASK)
+@@ -233,11 +234,11 @@
+ 
+     uint32_t old_section = l1[index];
+     pt_entry_t *table = ext_mem_alloc_type_aligned(0x400, MEMMAP_BOOTLOADER_RECLAIMABLE, 0x400);
+-    if (PT_IS_LARGE(old_section)) {
+-        uint32_t page_flags = PT_FLAG_VALID | PT_FLAG_SMALL_PAGE | PT_FLAG_SMALL_AP
++    if (PT_IS_SECTION(old_section)) {
++        uint32_t page_flags = PT_FLAG_SMALL_PAGE | PT_FLAG_SMALL_AP
+                             | PT_FLAG_SMALL_TEX | PT_FLAG_SMALL_SH;
+         if (PT_TO_VMM_FLAGS(old_section) & VMM_FLAG_NOEXEC) {
+-            page_flags |= PT_FLAG_XN;
++            page_flags |= PT_FLAG_SMALL_XN;
+         }
+         uint32_t section_base = old_section & 0xfff00000;
+         for (size_t page = 0; page < 256; page++) {
+@@ -267,7 +268,7 @@
+ ) {
+     if (page_size == VMM_PAGE_SIZE_2MIB) {
+         size_t index = (virt_addr >> 20) & 0xfff;
+-        uint32_t section_flags = PT_FLAG_VALID | PT_FLAG_SECTION | PT_FLAG_SECTION_AP
++        uint32_t section_flags = PT_FLAG_SECTION | PT_FLAG_SECTION_AP
+                                | PT_FLAG_SECTION_TEX | PT_FLAG_SECTION_SH;
+         if (flags & VMM_FLAG_NOEXEC) {
+             section_flags |= PT_FLAG_XN;
+@@ -283,10 +284,10 @@
+     size_t l1_index = (virt_addr >> 20) & 0xfff;
+     size_t l2_index = (virt_addr >> 12) & 0xff;
+     pt_entry_t *l2 = arm_l2_table(pagemap.top_level, l1_index);
+-    uint32_t page_flags = PT_FLAG_VALID | PT_FLAG_SMALL_PAGE | PT_FLAG_SMALL_AP
++    uint32_t page_flags = PT_FLAG_SMALL_PAGE | PT_FLAG_SMALL_AP
+                         | PT_FLAG_SMALL_TEX | PT_FLAG_SMALL_SH;
+     if (flags & VMM_FLAG_NOEXEC) {
+-        page_flags |= PT_FLAG_XN;
++        page_flags |= PT_FLAG_SMALL_XN;
+     }
+     l2[l2_index] = pte_new(phys_addr & PT_PADDR_MASK, page_flags);
+ }

@@ -1,0 +1,2 @@
+#define LINKER_ARM
+#include "linker_uefi_aarch64.ld.in"

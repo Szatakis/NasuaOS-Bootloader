@@ -1,0 +1,1 @@
+-include hidden.h -I ../picoefi/include -nostdinc -I . -I libc-compat -I ../limine-protocol/include -I ../flanterm/src -I ../libfdt/src -I '/home/szatakis/NasuaOS-Bootloader/limine-source/common-uefi-arm/..' -isystem ../freestanding-c-hdrs/include  -DCOM_OUTPUT=false -DE9_OUTPUT=false -DFLANTERM_IN_FLANTERM -MD -MP -DUEFI

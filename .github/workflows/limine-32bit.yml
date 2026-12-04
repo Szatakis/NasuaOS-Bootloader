@@ -1,0 +1,25 @@
+name: Limine 32-bit EFI ports
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: Build AArch32 and RISC-V32 EFI
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y autoconf automake clang file lld llvm make mtools nasm
+
+      - name: Build and verify 32-bit EFI ports
+        run: ./limine-source/checks/test-32bit-ports.sh

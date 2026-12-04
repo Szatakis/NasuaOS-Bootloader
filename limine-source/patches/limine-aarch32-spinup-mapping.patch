@@ -1,0 +1,21 @@
+--- a/common/protos/limine.c
++++ b/common/protos/limine.c
+@@ -2088,6 +2088,11 @@
+     pagemap = build_pagemap(base_revision, nx_available, ranges, ranges_count,
+                             physical_base, virtual_base, direct_map_offset);
+ 
++#if defined(__arm__)
++    uint64_t spinup_page = ALIGN_DOWN((uintptr_t)arm32_spinup, 0x1000);
++    map_page(pagemap, spinup_page, spinup_page, VMM_FLAG_WRITE, VMM_PAGE_SIZE_4KIB);
++#endif
++
+     // MP
+ FEAT_START
+     struct limine_mp_request *mp_request = get_request(mp_request, LIMINE_MP_REQUEST_ID);
+@@ -2395,6 +2400,4 @@
+ #elif defined(__arm__)
+     uint32_t reported_stack = (uint32_t)reported_addr(stack);
+-    uint64_t spinup_page = ALIGN_DOWN((uintptr_t)arm32_spinup, 0x1000);
+-    map_page(pagemap, spinup_page, spinup_page, VMM_FLAG_WRITE, VMM_PAGE_SIZE_4KIB);
+ 
+     if (perf_response != NULL) {

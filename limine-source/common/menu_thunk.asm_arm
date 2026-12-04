@@ -1,0 +1,11 @@
+.syntax unified
+.arm
+.section .text
+
+.global menu
+.extern _menu
+
+menu:
+        mov     fp, #0
+        mov     lr, #0
+        b       _menu
