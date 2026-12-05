@@ -76,7 +76,11 @@ if not re.search(
     raise SystemExit("RISC-V32 must accept rv32i and rv32g base ISA strings")
 PY
 ./configure \
+    --enable-uefi-ia32 \
+    --enable-uefi-x86-64 \
+    --enable-uefi-aarch64 \
     --enable-uefi-arm \
+    --enable-uefi-riscv64 \
     --enable-uefi-riscv32 \
     --enable-uefi-cd \
     CC=clang \
@@ -84,17 +88,32 @@ PY
     OBJCOPY_FOR_TARGET="$(find_llvm_tool objcopy)" \
     OBJDUMP_FOR_TARGET="$(find_llvm_tool objdump)" \
     READELF_FOR_TARGET="$(find_llvm_tool readelf)"
-make -j"$(nproc)" limine-uefi-arm limine-uefi-riscv32
+make -j"$(nproc)" \
+    limine-uefi-ia32 \
+    limine-uefi-x86-64 \
+    limine-uefi-aarch64 \
+    limine-uefi-arm \
+    limine-uefi-riscv64 \
+    limine-uefi-riscv32
 make -j"$(nproc)" limine-uefi-cd
 
-arm_info="$(file bin/BOOTARM.EFI)"
-riscv32_info="$(file bin/BOOTRISCV32.EFI)"
-printf '%s\n' "$arm_info" | grep -Eq 'PE32 executable.*ARM'
-printf '%s\n' "$riscv32_info" | grep -Eq 'PE32 executable.*RISC-V 32-bit'
-mcopy -i bin/limine-uefi-cd.bin ::/EFI/BOOT/BOOTARM.EFI "$tmp_dir/BOOTARM.EFI"
-mcopy -i bin/limine-uefi-cd.bin ::/EFI/BOOT/BOOTRISCV32.EFI "$tmp_dir/BOOTRISCV32.EFI"
-cmp bin/BOOTARM.EFI "$tmp_dir/BOOTARM.EFI"
-cmp bin/BOOTRISCV32.EFI "$tmp_dir/BOOTRISCV32.EFI"
-printf '%s\n' "$arm_info"
-printf '%s\n' "$riscv32_info"
-printf 'Both 32-bit EFI loaders are present in bin/limine-uefi-cd.bin\n'
+declare -A expected_arches=(
+    [BOOTIA32.EFI]='PE32 executable.*Intel i386'
+    [BOOTX64.EFI]='PE32\+ executable.*x86-64'
+    [BOOTAA64.EFI]='PE32\+ executable.*ARM64'
+    [BOOTARM.EFI]='PE32 executable.*ARM'
+    [BOOTRISCV64.EFI]='PE32\+ executable.*RISC-V 64-bit'
+    [BOOTRISCV32.EFI]='PE32 executable.*RISC-V 32-bit'
+)
+
+for efi in "${!expected_arches[@]}"; do
+    info="$(file "bin/$efi")"
+    printf '%s\n' "$info" | grep -Eq "${expected_arches[$efi]}" || {
+        echo "Unexpected architecture for bin/$efi: $info" >&2
+        exit 1
+    }
+    mcopy -i bin/limine-uefi-cd.bin "::/EFI/BOOT/$efi" "$tmp_dir/$efi"
+    cmp "bin/$efi" "$tmp_dir/$efi"
+    printf '%s\n' "$info"
+done
+printf 'All six EFI loaders are present in bin/limine-uefi-cd.bin\n'

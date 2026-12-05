@@ -1,19 +1,23 @@
-name: Limine 32-bit EFI ports
+name: Limine EFI ports
 
 on:
   pull_request:
     paths:
       - "limine-binary.tar.gz"
+      - ".github/workflows/limine-32bit.yml"
+      - "limine-source/**"
   push:
     branches:
       - main
     paths:
       - "limine-binary.tar.gz"
+      - ".github/workflows/limine-32bit.yml"
+      - "limine-source/**"
   workflow_dispatch:
 
 jobs:
   build:
-    name: Build AArch32 and RISC-V32 EFI
+    name: Build all EFI architectures
     runs-on: ubuntu-latest
 
     steps:
@@ -25,7 +29,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y autoconf automake clang file lld llvm make mtools nasm
 
-      - name: Build and verify 32-bit EFI ports
+      - name: Build and verify all EFI ports
         run: ./limine-source/checks/test-32bit-ports.sh
 
   notify-nasuaos:
