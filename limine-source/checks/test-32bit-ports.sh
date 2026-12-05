@@ -28,13 +28,21 @@ import re
 from pathlib import Path
 
 source = Path("common/protos/limine.c").read_text()
-spinup_mapping = "map_page(pagemap, spinup_page, spinup_page"
 memmap_freeze = "struct memmap_entry *mmap = get_memmap(&mmap_entries)"
-if (
-    source.count(spinup_mapping) != 1
-    or source.index(spinup_mapping) > source.index(memmap_freeze)
+memmap_freeze_index = source.index(memmap_freeze)
+for architecture, spinup_page in (
+    ("AArch32", "ALIGN_DOWN((uintptr_t)arm32_spinup, 0x1000)"),
+    ("RISC-V32", "ALIGN_DOWN((uintptr_t)riscv32_spinup, 0x1000)"),
 ):
-    raise SystemExit("AArch32 spinup page must be mapped before the final memory map")
+    page_index = source.find(spinup_page)
+    if page_index < 0:
+        raise SystemExit(f"{architecture} spinup page mapping is missing")
+    block_end = source.index("#endif", page_index)
+    mapping_index = source.find(
+        "map_page(pagemap, spinup_page, spinup_page", page_index, block_end
+    )
+    if mapping_index < 0 or mapping_index > memmap_freeze_index:
+        raise SystemExit(f"{architecture} spinup page must be mapped before the final memory map")
 
 riscv_spinup_mapping = "map_page(pagemap, spinup_page, spinup_page"
 riscv_spinup_page = "ALIGN_DOWN((uintptr_t)riscv32_spinup, 0x1000)"
