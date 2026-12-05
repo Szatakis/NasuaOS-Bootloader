@@ -140,7 +140,7 @@ noreturn void enter_in_el2(uint64_t entry, uint64_t sp, uint64_t sctlr,
                            uint64_t mair, uint64_t tcr, uint64_t ttbr0,
                            uint64_t ttbr1, uint64_t target_x0);
 #elif defined(__riscv) && __riscv_xlen == 32
-noreturn void riscv32_spinup(uint32_t entry, uint32_t sp, uint32_t satp, uint32_t direct_map_offset, uint32_t dtb);
+noreturn void riscv32_spinup(uint32_t entry, uint32_t sp, uint32_t satp, uint32_t dtb);
 #if defined(UEFI)
 struct efi_riscv_efi_boot_protocol *get_riscv_boot_protocol(void);
 #endif

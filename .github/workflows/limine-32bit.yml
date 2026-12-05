@@ -2,9 +2,13 @@ name: Limine 32-bit EFI ports
 
 on:
   pull_request:
+    paths:
+      - "limine-binary.tar.gz"
   push:
     branches:
       - main
+    paths:
+      - "limine-binary.tar.gz"
   workflow_dispatch:
 
 jobs:
@@ -23,3 +27,31 @@ jobs:
 
       - name: Build and verify 32-bit EFI ports
         run: ./limine-source/checks/test-32bit-ports.sh
+
+  notify-nasuaos:
+    name: Trigger NasuaOS ISO build
+    needs: build
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Require cross-repository dispatch token
+        env:
+          NASUAOS_DISPATCH_TOKEN: ${{ secrets.NASUAOS_DISPATCH_TOKEN }}
+        run: |
+          if [ -z "$NASUAOS_DISPATCH_TOKEN" ]; then
+            echo "::error::Set the NASUAOS_DISPATCH_TOKEN Actions secret."
+            exit 1
+          fi
+
+      - name: Dispatch NasuaOS image build
+        env:
+          NASUAOS_DISPATCH_TOKEN: ${{ secrets.NASUAOS_DISPATCH_TOKEN }}
+        run: |
+          curl --fail-with-body --silent --show-error \
+            --request POST \
+            --url https://api.github.com/repos/Szatakis/NasuaOS/dispatches \
+            --header "Accept: application/vnd.github+json" \
+            --header "Authorization: Bearer $NASUAOS_DISPATCH_TOKEN" \
+            --header "X-GitHub-Api-Version: 2022-11-28" \
+            --data "{\"event_type\":\"bootloader-updated\",\"client_payload\":{\"bootloader_sha\":\"$GITHUB_SHA\"}}"

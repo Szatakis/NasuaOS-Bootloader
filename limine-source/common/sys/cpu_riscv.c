@@ -411,9 +411,14 @@ void init_riscv(const char *config) {
         panic(entry_dtb, "riscv: missing `struct riscv_hart` for BSP");
     }
 
-    // `g` is shorthand for `imafd`, so `rv64g` also implies the `i` base.
+    // `g` is shorthand for `imafd`, so it implies the `i` base on either XLEN.
+#if __riscv_xlen == 32
+    if (strncasecmp(bsp_hart->isa_string, "rv32i", 5)
+     && strncasecmp(bsp_hart->isa_string, "rv32g", 5)) {
+#else
     if (strncasecmp(bsp_hart->isa_string, "rv64i", 5)
      && strncasecmp(bsp_hart->isa_string, "rv64g", 5)) {
+#endif
         panic(entry_dtb, "unsupported cpu: %s", bsp_hart->isa_string);
     }
 

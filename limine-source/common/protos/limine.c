@@ -179,6 +179,11 @@ static pagemap_t build_pagemap(int base_revision,
                                uint64_t direct_map_offset) {
     pagemap_t pagemap = new_pagemap(paging_mode);
 
+#if defined(__riscv) && __riscv_xlen == 32
+    // RV32 kernels use identity-mapped MMIO; Sv32 covers the full 32-bit space.
+    map_pages(pagemap, 0, 0, VMM_FLAG_WRITE, 0x100000000);
+#endif
+
     if (ranges_count == 0) {
         panic(true, "limine: ranges_count == 0");
     }
@@ -2089,6 +2094,9 @@ FEAT_END
 #if defined(__arm__)
     uint64_t spinup_page = ALIGN_DOWN((uintptr_t)arm32_spinup, 0x1000);
     map_page(pagemap, spinup_page, spinup_page, VMM_FLAG_WRITE, VMM_PAGE_SIZE_4KIB);
+#elif defined(__riscv) && __riscv_xlen == 32
+    uint64_t spinup_page = ALIGN_DOWN((uintptr_t)riscv32_spinup, 0x1000);
+    map_page(pagemap, spinup_page, spinup_page, VMM_FLAG_WRITE, VMM_PAGE_SIZE_4KIB);
 #endif
 
     // MP
@@ -2416,7 +2424,7 @@ FEAT_END
 
 #if __riscv_xlen == 32
     riscv32_spinup((uint32_t)entry_point, (uint32_t)reported_stack,
-                   (uint32_t)satp, (uint32_t)direct_map_offset,
+                   (uint32_t)satp,
                    smp_dtb != NULL ? (uint32_t)reported_addr(smp_dtb) : 0);
 #else
     riscv_spinup(entry_point, reported_stack, satp, direct_map_offset);

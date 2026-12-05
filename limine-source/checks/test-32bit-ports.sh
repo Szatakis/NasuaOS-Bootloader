@@ -36,6 +36,18 @@ if (
 ):
     raise SystemExit("AArch32 spinup page must be mapped before the final memory map")
 
+riscv_spinup_mapping = "map_page(pagemap, spinup_page, spinup_page"
+riscv_spinup_page = "ALIGN_DOWN((uintptr_t)riscv32_spinup, 0x1000)"
+spinup = Path("common/lib/spinup.asm_riscv32").read_text()
+if (
+    source.count(riscv_spinup_page) != 1
+    or source.count(riscv_spinup_mapping) != 2
+    or "unimp" in spinup
+):
+    raise SystemExit("RISC-V32 spinup must be identity-mapped without an illegal-instruction trap")
+if "map_pages(pagemap, 0, 0, VMM_FLAG_WRITE, 0x100000000)" not in source:
+    raise SystemExit("RISC-V32 page tables must identity-map MMIO before kernel mappings")
+
 vmm = Path("common/mm/vmm.c").read_text()
 required_descriptors = (
     r"#define\s+PT_FLAG_SECTION\s+\(\(uint32_t\)1\s*<<\s*1\)",
@@ -45,6 +57,15 @@ required_descriptors = (
 )
 if any(re.search(descriptor, vmm) is None for descriptor in required_descriptors):
     raise SystemExit("ARMv7 section/small-page descriptors have invalid type or XN bits")
+
+riscv = Path("common/sys/cpu_riscv.c").read_text()
+if not re.search(
+    r'#if __riscv_xlen == 32\s+'
+    r'if \(strncasecmp\(bsp_hart->isa_string, "rv32i", 5\)\s+'
+    r'&& strncasecmp\(bsp_hart->isa_string, "rv32g", 5\)\)',
+    riscv,
+):
+    raise SystemExit("RISC-V32 must accept rv32i and rv32g base ISA strings")
 PY
 ./configure \
     --enable-uefi-arm \

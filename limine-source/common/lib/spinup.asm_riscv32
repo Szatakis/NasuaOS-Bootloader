@@ -3,14 +3,7 @@
 .global riscv32_spinup
 riscv32_spinup:
 .option norelax
-        lla     t0, 0f
-        add     t0, t0, a3
-        csrw    stvec, t0
-        sfence.vma
         csrw    satp, a2
-        unimp
-.align 4
-0:
         sfence.vma
         csrw    sstatus, zero
         csrw    sie, zero

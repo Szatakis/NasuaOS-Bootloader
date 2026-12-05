@@ -1,0 +1,68 @@
+diff --git a/common/protos/limine.c b/common/protos/limine.c
+index 5db6401..a6a8f3c 100644
+--- a/common/protos/limine.c
++++ b/common/protos/limine.c
+@@ -178,7 +178,12 @@ static pagemap_t build_pagemap(int base_revision,
+                                uint64_t physical_base, uint64_t virtual_base,
+                                uint64_t direct_map_offset) {
+     pagemap_t pagemap = new_pagemap(paging_mode);
+ 
++#if defined(__riscv) && __riscv_xlen == 32
++    // RV32 kernels use identity-mapped MMIO; Sv32 covers the full 32-bit space.
++    map_pages(pagemap, 0, 0, VMM_FLAG_WRITE, 0x100000000);
++#endif
++
+     if (ranges_count == 0) {
+         panic(true, "limine: ranges_count == 0");
+     }
+@@ -2088,6 +2088,9 @@ static void enter_kernel(void) {
+ #if defined(__arm__)
+     uint64_t spinup_page = ALIGN_DOWN((uintptr_t)arm32_spinup, 0x1000);
+     map_page(pagemap, spinup_page, spinup_page, VMM_FLAG_WRITE, VMM_PAGE_SIZE_4KIB);
++#elif defined(__riscv) && __riscv_xlen == 32
++    uint64_t spinup_page = ALIGN_DOWN((uintptr_t)riscv32_spinup, 0x1000);
++    map_page(pagemap, spinup_page, spinup_page, VMM_FLAG_WRITE, VMM_PAGE_SIZE_4KIB);
+ #endif
+ 
+     // MP
+@@ -2415,7 +2418,7 @@ static void enter_kernel(void) {
+ #if __riscv_xlen == 32
+     riscv32_spinup((uint32_t)entry_point, (uint32_t)reported_stack,
+-                   (uint32_t)satp, (uint32_t)direct_map_offset,
+-                   smp_dtb != NULL ? (uint32_t)reported_addr(smp_dtb) : 0);
++                   (uint32_t)satp,
++                   smp_dtb != NULL ? (uint32_t)reported_addr(smp_dtb) : 0);
+ #else
+     riscv_spinup(entry_point, reported_stack, satp, direct_map_offset);
+ #endif
+diff --git a/common/lib/misc.h b/common/lib/misc.h
+index 869ae25..cc1848a 100644
+--- a/common/lib/misc.h
++++ b/common/lib/misc.h
+@@ -140,6 +140,6 @@ noreturn void enter_in_el2(uint64_t entry, uint64_t sp, uint64_t sctlr,
+                            uint64_t ttbr1, uint64_t target_x0);
+ #elif defined(__riscv) && __riscv_xlen == 32
+-noreturn void riscv32_spinup(uint32_t entry, uint32_t sp, uint32_t satp, uint32_t direct_map_offset, uint32_t dtb);
++noreturn void riscv32_spinup(uint32_t entry, uint32_t sp, uint32_t satp, uint32_t dtb);
+ #if defined(UEFI)
+ struct efi_riscv_efi_boot_protocol *get_riscv_boot_protocol(void);
+ #endif
+diff --git a/common/lib/spinup.asm_riscv32 b/common/lib/spinup.asm_riscv32
+index 507ea7d..ebea230 100644
+--- a/common/lib/spinup.asm_riscv32
++++ b/common/lib/spinup.asm_riscv32
+@@ -3,14 +3,7 @@
+ .global riscv32_spinup
+ riscv32_spinup:
+ .option norelax
+-        lla     t0, 0f
+-        add     t0, t0, a3
+-        csrw    stvec, t0
+-        sfence.vma
+         csrw    satp, a2
+-        unimp
+-.align 4
+-0:
+         sfence.vma
+         csrw    sstatus, zero
+         csrw    sie, zero
